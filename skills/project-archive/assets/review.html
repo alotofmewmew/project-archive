@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file:; media-src file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>项目归档 · 素材筛选</title>
+<style>
+*{box-sizing:border-box}
+:root{font:16px/1.55 system-ui,"Microsoft YaHei",sans-serif;color:#182f2c;background:#f4f4ee;--accent:#116454;--muted:#516762;--line:#d4dbd3}
+body{margin:0;padding:clamp(16px,3vw,64px)}
+header,.tools,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:22px;border-bottom:2px solid #183e35}
+h1{margin:0;font-size:clamp(1.8rem,3vw,3.1rem);letter-spacing:.02em}
+.eyebrow{font:600 .78rem/1.5 monospace;letter-spacing:.14em;color:var(--accent)}
+p{margin:.4em 0;color:var(--muted);overflow-wrap:anywhere}
+.tools{justify-content:flex-start;margin:22px 0 12px}
+button,input,select{font:inherit;padding:.55rem .8rem;border:1px solid #afbeb7;border-radius:7px;background:white;color:inherit;min-width:0;max-width:100%}
+button,select{cursor:pointer}
+button.primary{background:var(--accent);color:white;border-color:var(--accent);font-weight:600}
+button:disabled{opacity:.55;cursor:default}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+label{display:flex;align-items:center;gap:.4em}
+input[type=search]{flex:1 1 240px}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:18px;margin-top:20px}
+article{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:17px;min-width:0}
+article.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+article h2{font-size:1.05rem;overflow-wrap:anywhere;margin:0}
+article .row{font-size:.88rem;color:var(--muted)}
+article select{margin-top:auto;width:100%}
+code{font-size:.83rem;overflow-wrap:anywhere;color:var(--muted)}
+details{color:var(--muted);font-size:.92rem;overflow-wrap:anywhere}
+summary{cursor:pointer}
+img,video,audio{max-width:100%;max-height:300px;display:block;margin:auto}
+#summary{font-size:.95rem;margin-top:16px}
+#message{font-weight:600;color:#844515}
+@media(max-width:600px){.tools>*{flex:1 1 120px}.tools>input{flex-basis:100%}header button{width:100%}}
+</style>
+<header><div><div class="eyebrow">PROJECT ARCHIVE / REVIEW</div><h1>素材筛选</h1><p>标记只用于讨论。导出后交给 Agent 导入，生成新的归档方案。</p></div>
+<button type="button" class="primary" id="export" disabled>导出标记</button></header>
+<main>
+<div class="tools"><input id="search" type="search" placeholder="搜索名称、来源、用途" aria-label="搜索">
+<select id="stage" aria-label="阶段"><option value="">所有阶段</option></select>
+<select id="filter" aria-label="按标记筛选"><option value="">所有标记</option></select></div>
+<div class="tools"><button id="all">选中筛选结果</button><button id="none">清空选择</button><select id="bulk" aria-label="批量标记"></select><button id="apply">应用到选中项</button></div>
+<p id="summary" aria-live="polite"></p><p id="message">本页包含本机路径，请勿外传。清理候选还需要单独确认。</p>
+<section id="list" aria-label="素材列表"></section>
+</main>
+<script>
+"use strict";
+const data=/*DATA*/;
+const $=id=>document.getElementById(id);
+const edits=new Map(),selected=new Set();
+const create=(tag,caption)=>{const el=document.createElement(tag);if(caption!==undefined)el.textContent=caption;return el};
+const choices=el=>Object.entries(data.labels).forEach(([k,v])=>el.add(new Option(v,k)));
+choices($('filter'));choices($('bulk'));
+for(const group of new Set(data.items.map(i=>i.stage)))$('stage').add(new Option(group,group));
+const current=r=>edits.get(r.id)?.choice||r.choice;
+const visible=()=>data.items.filter(r=>(!$('stage').value||r.stage===$('stage').value)&&(!$('filter').value||current(r)===$('filter').value)&&[r.path,r.origin,r.purpose,r.id].join(" ").toLowerCase().includes($('search').value.trim().toLowerCase()));
+function summary(){
+ $('summary').textContent='显示 '+visible().length+' / '+data.items.length+'　·　已选 '+selected.size+'　·　待导出 '+edits.size;
+ $('export').disabled=!edits.size;$('apply').disabled=!selected.size;
+}
+function edit(r,choice){edits.set(r.id,{choice,guard:r.guard,revision:r.revision})}
+function draw(){
+ $('list').replaceChildren();
+ for(const r of visible()){
+ const card=create("article"),top=create("div"),label=create("label"),box=create("input");
+ top.className="row";box.type="checkbox";box.checked=selected.has(r.id);card.classList.toggle("selected",box.checked);
+ box.onchange=()=>{box.checked?selected.add(r.id):selected.delete(r.id);card.classList.toggle('selected',box.checked);summary()};
+ label.append(box,create("span",r.stage+" · "+r.id));top.append(label,create("span",r.bytes.toLocaleString()+" B"));
+ card.append(top,create('h2',r.purpose),create("code",r.root+"/"+r.path));
+ const ext=r.path.split('.').pop().toLowerCase();
+ const kind=/^(png|jpg|jpeg|webp|gif|avif)$/.test(ext)?'img':/^(wav|mp3|ogg|flac|m4a)$/.test(ext)?'audio':/^(mp4|webm|mov)$/.test(ext)?'video':null;
+ if(kind){
+ const show=create('button','预览本机素材');
+ show.onclick=()=>{const media=create(kind);media.controls=true;media.preload='metadata';media.alt=r.path;media.onerror=()=>media.replaceWith(create('p','浏览器无法读取，请在本机查看原文件。'));show.replaceWith(media);media.src=r.url};
+ card.append(show);
+ }
+ const info=create('details');
+ info.append(create('summary','来源、判断与恢复方法'),create('p',r.origin),create('p',r.reason),create('p',r.recovery));
+ const state=edits.has(r.id)?'已调整':r.marked?'已记录':'建议';
+ card.append(info,create('p',state+(r.protected?' · 受保护，禁止清理':'')));
+ const sel=create("select");sel.setAttribute('aria-label','标记 '+r.id);choices(sel);sel.value=current(r);sel.onchange=()=>{edit(r,sel.value);draw()};card.append(sel);$('list').append(card);
+ }
+ if(!$('list').children.length)$('list').append(create('p','暂无匹配项目。'));
+ summary();
+}
+$('all').onclick=()=>{visible().forEach(r=>selected.add(r.id));draw()};
+$('none').onclick=()=>{selected.clear();draw()};
+$('apply').onclick=()=>{for(const r of data.items)if(selected.has(r.id))edit(r,$('bulk').value);selected.clear();draw()};
+for(const id of ['search','stage','filter'])$(id).oninput=()=>{selected.clear();draw()};
+$('export').onclick=()=>{
+ const blob=new Blob([JSON.stringify(Object.fromEntries(edits),null,2)],{type:'application/json'});
+ const a=create('a');a.href=URL.createObjectURL(blob);a.download='review-marks.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ $('message').textContent="请将下载的 review-marks.json 交给 Agent 导入。页面不会直接修改原件。";
+};
+draw();
+</script>
+</html>
