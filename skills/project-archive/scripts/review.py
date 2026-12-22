@@ -11,6 +11,7 @@ import re
 import tempfile
 from pathlib import Path
 
+import history
 from archive import (
     Archive,
     check_names,
@@ -83,7 +84,7 @@ def signature(path):
 
 
 class Review:
-    def __init__(self, folder):
+    def __init__(self, folder, *, history_only=False):
         self.here = Path(folder).resolve(strict=True)
         self.cfg = read(resolve_file(self.here, "case.json"))
         self.name = text(self.cfg["id"])
@@ -91,7 +92,7 @@ class Review:
         self.out.mkdir(exist_ok=True)
         plain(self.out)
         self.roots = {}
-        for alias, location in self.cfg["roots"].items():
+        for alias, location in ({} if history_only else self.cfg["roots"]).items():
             require(re.fullmatch(r"[a-zA-Z0-9_-]+", alias), alias)
             root = (self.here / text(location)).absolute()
             plain(root)
@@ -111,7 +112,8 @@ class Review:
             )
             self.roots[alias] = root
         require(
-            self.roots and self.cfg["sources"] and self.cfg["notes"],
+            self.cfg["sources"]
+            and (history_only or (self.roots and self.cfg["notes"])),
             "Specify sources, roots and approved-note candidates",
         )
         for s in self.cfg["sources"]:
@@ -138,7 +140,9 @@ class Review:
             path = resolve_file(self.here, n)
             text(path.read_text(encoding="utf-8-sig"))
             docs[n] = signature(path)
+        snapshot = history.draft(self)
         return {
+            **({"history": snapshot} if snapshot else {}),
             "schema": SCHEMA,
             "phase": "docs",
             "project": self.name,
@@ -225,6 +229,7 @@ class Review:
             "phase": "plan",
             "project": self.name,
             "docs": token(doc),
+            **({"history": doc["history"]} if "history" in doc else {}),
             "files": rows,
             "include_bytes": sum(r["bytes"] for r in rows if r["choice"] in INCLUDE),
             "possible_bytes": sum(r["bytes"] for r in rows if r["eligible"]),
@@ -323,6 +328,10 @@ class Review:
                 else:
                     cells = [r["id"], r["file"], *common, r["sha256"]]
                 parts.append("|" + "|".join(line(x) for x in cells) + "|")
+        if "history" in obj:
+            parts.extend(
+                ["", "## 私有会话与经验去向", "", *history.describe(obj["history"])]
+            )
         split = 5 if phase == "cleanup" else 3
         return (
             "\n\n".join(parts[:split]) + "\n\n" + "\n".join(parts[split:]) + "\n"
@@ -411,12 +420,16 @@ class Review:
         plan, z = self.bundle()
         doc = self.docs()
         require(token(doc) == plan["docs"], "Notes changed")
+        snapshots = doc.get("history", {})
+        names = list(doc["files"]) + [
+            n for n in snapshots.get("files", {}) if n.startswith("notes/")
+        ]
         job = Archive(
             self.here,
             {
                 "id": self.name,
                 "review": token(plan),
-                "notes": list(doc["files"]),
+                "notes": names,
                 "entry": "index.json",
             },
         )
@@ -439,23 +452,31 @@ class Review:
                     "roles": roles,
                 }
             )
-        meta = encoded({"id": self.name, "notes": list(doc["files"]), "files": index})
+        if snapshots:
+            history.add_notes(job, snapshots)
+        meta = encoded({"id": self.name, "notes": names, "files": index})
         name = "review/" + token(plan) + "-index.json"
         once(self.here / name, meta)
         job.add(name, ["knowledge"], "index.json", hashlib.sha256(meta).hexdigest())
-        job.pack(z)
-        once(
-            z.with_suffix(".receipt.json"),
-            encoded({"plan": token(plan), "sha256": sha(z)}),
-        )
+        require(not z.with_suffix(".receipt.json").exists(), "Archive receipt exists")
+        if snapshots.get("packages"):
+            history.publish(self, snapshots, job, z)
+        else:
+            job.pack(z)
+            once(
+                z.with_suffix(".receipt.json"),
+                encoded({"plan": token(plan), "sha256": sha(z)}),
+            )
         return z
 
     def check_zip(self):
         plan, z = self.bundle()
         receipt = read(resolve_file(self.out, z.with_suffix(".receipt.json").name))
+        expected = {"plan": token(plan), "sha256": sha(resolve_file(self.out, z.name))}
+        if plan.get("history", {}).get("packages"):
+            expected["private"] = history.check_private(self, z, plan["history"])
         require(
-            receipt
-            == {"plan": token(plan), "sha256": sha(resolve_file(self.out, z.name))},
+            receipt == expected,
             "Archive changed",
         )
         return plan, z, receipt["sha256"]
@@ -469,6 +490,10 @@ class Review:
             "verified": result,
             "restored": dest.relative_to(self.out).as_posix(),
         }
+        if _plan.get("history", {}).get("packages"):
+            report["private"] = history.restore_private(
+                z, _plan["history"], dest.parent
+            )
         update(z.with_suffix(".drill.json"), report)
         return dest
 
@@ -476,6 +501,11 @@ class Review:
         plan, z, code = self.check_zip()
         drill = read(resolve_file(self.out, z.with_suffix(".drill.json").name))
         require(drill["zip_sha256"] == code, "Restore this archive first")
+        require(
+            set(drill.get("private", {}))
+            == set(plan.get("history", {}).get("packages", {})),
+            "Restore all private packages first",
+        )
         candidates = [r for r in plan["files"] if r["eligible"]]
         return {
             "schema": SCHEMA,
@@ -546,7 +576,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("case", type=Path)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("docs", "plan", "pack", "drill", "gallery", "status"):
+    for name in ("docs", "plan", "pack", "drill", "gallery", "status", "history"):
         sub.add_parser(name)
     approve = sub.add_parser("approve")
     approve.add_argument("phase", choices=PHASES)
@@ -563,10 +593,17 @@ def main():
     mark.add_argument("choice", choices=CHOICES)
     mark.add_argument("ids", nargs="+")
     a = ap.parse_args()
-    r = Review(a.case)
+    r = Review(a.case, history_only=a.cmd == "history")
     if a.cmd in ("docs", "plan", "cleanup"):
         obj = r.cleanup(a.test) if a.cmd == "cleanup" else getattr(r, a.cmd)()
         print(r.emit(obj))
+    elif a.cmd == "history":
+        meta = history.draft(r)
+        require(
+            meta,
+            "Supply private/messages.jsonl or private/experience.jsonl, or record the source gap in case.json",
+        )
+        print("\n".join(history.describe(meta)))
     elif a.cmd == "approve":
         r.approve(a.phase, a.digest, a.decision)
         print("Recorded", a.phase, a.digest)
@@ -591,6 +628,8 @@ def main():
     elif a.cmd == "status":
         doc = r.docs()
         print("Project", r.name, "| marks", len(r.marks), "| docs", token(doc))
+        if "history" in doc:
+            print("\n".join(history.describe(doc["history"])))
         if not r.approval(doc).exists():
             print("Review docs")
         elif not (r.here / "inventory.json").exists():
@@ -611,7 +650,11 @@ def main():
                             "| run preflight again before use",
                         )
     else:
-        print(getattr(r, a.cmd)())
+        result = getattr(r, a.cmd)()
+        print(result)
+        if a.cmd == "pack":
+            for kind in read(result.with_suffix(".receipt.json")).get("private", {}):
+                print("Private", result.with_suffix("." + kind + ".zip"))
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@
 
 一个面向 AI Agent 的项目收尾 Skill。适用于程序、游戏、音乐、图片、视频和混合工程。用 Markdown 写给人看，用 JSON / JSONL 留下可检索的依据。自带离线素材筛选页和基于 Python 标准库的 ZIP 恢复工具。
 
-[使用说明](skills/project-archive/SKILL.md) · [功能漫画](#从盘点到恢复验证) · [项目类型与文档指南](skills/project-archive/references/field-guide.md) · [命令与数据格式](skills/project-archive/references/workflow.md) · [English](#english)
+[使用说明](skills/project-archive/SKILL.md) · [功能漫画](#从盘点到恢复验证) · [会话与经验](#会话原文与经验整理) · [项目类型与文档指南](skills/project-archive/references/field-guide.md) · [命令与数据格式](skills/project-archive/references/workflow.md) · [English](#english)
 
 ## 开始使用
 
@@ -36,6 +36,19 @@
 
 只想复盘、交接或做备份，可以提前结束。脚本不会删除源文件。清理候选需要用户显式标记，并通过独立的最终复核。状态改变后重新检查相关确认。批准记录由 Agent 根据真实决定填写，不提供身份认证。
 
+## 会话原文与经验整理
+
+从 v0.2.0 开始，整理会话时也会追踪一条经验是怎样产生的、后来改了什么、哪些内容值得带到下个项目。
+
+| 私有会话包 | 保存内容 |
+| --- | --- |
+| **标准保存（默认）** | 用户、助手与协作 Agent 的可见原文，关键工具记录和附件索引 |
+| **完整保存（用户选择）** | 在标准模式基础上保留可取得的其他合规工具记录、附件原件和经核对的原始导出 |
+
+每条经验可以**单独留存、选入项目文档，或两者兼选**。例如某次反馈促成了 `AGENTS.md` 修订，可以将前后版本和补丁单独保存，文档只写改动原因。值得固化的记忆和新产生的 Skill 也能保留来源、适用范围与状态。是否应用这些改动由用户另外决定。
+
+原文和经验原件分装成私有 ZIP，能单独校验和恢复。项目包只收入选定的经验文字。私有资料未加密，保存在受控位置。缺少原文或附件时记录缺口。[查看格式与操作](skills/project-archive/references/history.md)
+
 ## 用虚构工程试跑
 
 ![虚构项目的离线筛选页](examples/review.png)
@@ -50,6 +63,14 @@ python -X utf8 skills/project-archive/scripts/review.py ../orbit-trial/case docs
 
 打开输出的报告和 `case/notes` 正文。按 [分阶段命令](skills/project-archive/references/workflow.md) 记录真实的文档确认，然后运行 `gallery` 查看与上图相同的示例。示例预先准备好了盘点数据，实际项目由 Agent 依据真实资料填写。
 
+要试用会话与经验功能，另用以下示例。包含虚构对话、记忆候选、规则改动、Skill 草案和一条只进文档的经验。
+
+```sh
+python -X utf8 examples/history_demo.py ../history-trial
+python -X utf8 skills/project-archive/scripts/review.py ../history-trial/case history
+python -X utf8 skills/project-archive/scripts/review.py ../history-trial/case docs
+```
+
 ## 能力边界
 
 - 会话和笔记由 Agent 通过已有授权收集和写入。缺少连接器时使用指定导出。不会擅自读取所有会话或同步整个笔记库。
@@ -62,5 +83,7 @@ python -X utf8 skills/project-archive/scripts/review.py ../orbit-trial/case docs
 Project Archive is an agent skill for closing a project without losing the reasoning behind it. It covers source discovery, documentation, media selection, verified ZIP recovery and a separate final review of cleanup candidates.
 
 Copy [skills/project-archive](skills/project-archive) into your agent's skills directory, or ask your agent to read its `SKILL.md` and respond in your preferred language. The guide and review UI are in Chinese. The Python 3.10+ helpers have no third-party runtime dependencies.
+
+Standard mode keeps verbatim visible conversations, key tool records and an attachment index. Full mode adds available reviewed exports, attachments and other visible tool records on request. Keep memory candidates, AGENTS.md changes and skills as separate records, and select which summaries enter the project notes. Private ZIPs are unencrypted. Recording a suggestion never activates it.
 
 The three decisions are independent. Review the notes, approve the archive plan, then explicitly authorize any cleanup after a successful restore. The CLI prints a reviewed list and never removes project files. Keep the private working directory off public repositories. Run the demo commands above to explore the workflow with synthetic files.

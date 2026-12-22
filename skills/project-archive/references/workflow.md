@@ -2,6 +2,8 @@
 
 Python 3.10+，仅标准库。下述命令从安装后的 `project-archive` 目录运行。可按环境替换为 Python 的完整路径。用一个私有目录 `CASE` 保存单个项目的记录。项目根目录、笔记库和工作目录互不嵌套。每次仅由一个 Agent 写入同一工作目录。只对自己信任的本地文件和包运行脚本。
 
+新项目先读 [会话原文与经验整理](history.md)，在文档审阅前完成原文保存与经验梳理。`review.py CASE history` 可单独预览。`docs` 也会生成相同的草稿。旧工作目录未配置此项且无新增输入时仍按原流程运行。
+
 ## 目录约定
 
 ```text
@@ -10,6 +12,7 @@ work/
   bank/                 外部共享目录
   case/
     case.json           按下方示例创建
+    private/            私有会话原文、经验卡输入与明确选择的原件
     notes/              批准后将进入 ZIP 的可移植正文与索引
     inventory.json      文档确认后整理的逐文件记录
     marks.json          用户标记，由工具维护
@@ -21,6 +24,7 @@ work/
 ```json
 {
   "id": "orbit",
+  "history": {"mode":"standard"},
   "roots": {"project":"../project","shared":"../bank"},
   "sources": [
     {"ref":"chat-A","access":"read","scope":"目标和反馈"},
@@ -102,7 +106,7 @@ python -X utf8 scripts/review.py CASE drill
 
 包在 `CASE/review/PLAN_DIGEST.zip`，旁边有摘要和凭据记录。它包含批准的 notes、`files/根别名/相对路径`、`index.json`、`manifest.json`、`checksums.sha256`。不会自动塞入原始对话、case.json、marks.json 或本机报告。正文、文件本体、源文件名和索引中的用途仍可能含敏感信息。打包前检查它们。单个工程依赖多根目录时，先在还原副本中配置路径映射并说明原因。
 
-drill 会恢复到 review 下新的临时工作目录并回读校验。再在该副本完成真实功能测试，限制原机路径干扰。核对说明链接、重要文件、不随包走的依赖。未实测或失败就先停在归档阶段。独立校验和按用途提取也可使用下列命令。
+配置了会话或经验时，另有 `.conversations.zip` 和 `.experience.zip` 两类私有包，按实际内容生成。请勿整目录对外发送。drill 会分别恢复到 review 下新的临时工作目录并回读校验。再在该副本完成真实功能测试，限制原机路径干扰。核对说明链接、重要文件、不随包走的依赖。未实测或失败就先停在归档阶段。独立校验和按用途提取也可使用下列命令。
 
 ```sh
 python -X utf8 scripts/archive.py verify ARCHIVE.zip
