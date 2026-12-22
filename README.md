@@ -1,18 +1,26 @@
 # Project Archive · 项目归档
 
+![Project Archive 项目归档小队的玩具房全景，多位 Agent 分工盘点积木、记录搭法、整理和展示小火车](docs/images/toy-room.png)
+
 **让下一个接手的人知道，哪个版本值得保留、当初为什么这样做、怎样把工程重新跑起来。**
 
 一个面向 AI Agent 的项目收尾 Skill。适用于程序、游戏、音乐、图片、视频和混合工程。用 Markdown 写给人看，用 JSON / JSONL 留下可检索的依据。自带离线素材筛选页和基于 Python 标准库的 ZIP 恢复工具。
 
-[使用说明](skills/project-archive/SKILL.md) · [项目类型与文档指南](skills/project-archive/references/field-guide.md) · [命令与数据格式](skills/project-archive/references/workflow.md) · [English](#english)
-
-![虚构项目的离线筛选页](examples/review.png)
+[使用说明](skills/project-archive/SKILL.md) · [功能漫画](#从盘点到恢复验证) · [项目类型与文档指南](skills/project-archive/references/field-guide.md) · [命令与数据格式](skills/project-archive/references/workflow.md) · [English](#english)
 
 ## 开始使用
 
 将 [skills/project-archive](skills/project-archive) 整个文件夹复制到 Agent 的 Skills 目录。Codex 默认可放在 `~/.codex/skills/project-archive`。已安装同名版本时请先核对差异。也可以直接让支持文件读取的 Agent 阅读 `SKILL.md`，按需读取引用文件。
 
 > 使用 $project-archive 整理当前项目。先收集这个目录和我指定的会话，列出尚未找到的资料，整理项目复盘草稿给我看。我要自己挑选对外展示的素材。文档确认后再准备归档方案。
+
+## 从盘点到恢复验证
+
+<p align="center">
+  <a href="docs/images/restore-comic.png">
+    <img src="docs/images/restore-comic.png" width="600" alt="归档后，还能跑吗？归档小队盘点积木、记录搭法、打包，再按图纸拼回小火车，让它重新跑起来。">
+  </a>
+</p>
 
 ### 七个阶段，三次确认
 
@@ -29,6 +37,8 @@
 只想复盘、交接或做备份，可以提前结束。脚本不会删除源文件。清理候选需要用户显式标记，并通过独立的最终复核。状态改变后重新检查相关确认。批准记录由 Agent 根据真实决定填写，不提供身份认证。
 
 ## 用虚构工程试跑
+
+![虚构项目的离线筛选页](examples/review.png)
 
 以下命令从仓库根目录运行。Python 3.10+，无需安装依赖。示例会在一个新目录生成五个文件，包括共享色板、PNG 草图、提示音和可讨论清理的验证日志。
 
